@@ -1,0 +1,367 @@
+openapi: 3.0.3
+info:
+  title: bcl-web API
+  version: 0.1.0
+  description: |
+    API backend của bcl-web. Mọi response đều theo envelope chuẩn:
+
+    - Thành công: `{"success": true, "data": ..., "meta"?: {...}}`
+    - Lỗi: `{"success": false, "error": {"code": "...", "message": "...", "details"?: ...}}`
+
+    Xác thực bằng JWT HS256 qua header `Authorization: Bearer <token>`.
+    Mỗi response có header `X-Request-ID` (client có thể tự gửi để trace).
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Backend chạy trực tiếp (dev)
+  - url: http://localhost/api/v1
+    description: Qua nginx (docker compose)
+  - url: /api/v1
+    description: Cùng origin với frontend
+
+tags:
+  - name: health
+  - name: auth
+  - name: users
+
+paths:
+  /health:
+    get:
+      tags: [health]
+      summary: Kiểm tra trạng thái hệ thống
+      description: Luôn trả 200 khi process còn sống; trường `db` phản ánh kết nối PostgreSQL.
+      operationId: getHealth
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Health"
+              example:
+                success: true
+                data: { status: ok, db: ok, version: 0.1.0 }
+
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Đăng ký tài khoản mới (role mặc định là user)
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Đăng ký thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AuthResult"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Đăng nhập bằng email và mật khẩu
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Đăng nhập thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AuthResult"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: Lấy thông tin người dùng hiện tại
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/User"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /users:
+    get:
+      tags: [users]
+      summary: Danh sách người dùng (chỉ admin)
+      description: Sắp xếp mới nhất trước (created_at DESC).
+      operationId: listUsers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Trang hiện tại (>= 1). Giá trị không hợp lệ sẽ dùng mặc định.
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          description: Số bản ghi mỗi trang (1..100). Giá trị > 100 sẽ bị giới hạn về 100.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required: [meta]
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/User"
+                      meta:
+                        $ref: "#/components/schemas/PaginationMeta"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /users/{id}:
+    get:
+      tags: [users]
+      summary: Lấy người dùng theo id
+      description: Admin xem được mọi người dùng; user thường chỉ xem được chính mình (ngược lại trả 403).
+      operationId: getUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64, minimum: 1 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/User"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "JWT HS256. Claims: sub (user id dạng string), email, role, exp, iat."
+
+  schemas:
+    SuccessEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data: {}
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    ErrorEnvelope:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - NOT_FOUND
+                - CONFLICT
+                - INTERNAL_ERROR
+                - BAD_REQUEST
+            message:
+              type: string
+            details:
+              description: Với VALIDATION_ERROR là map tên field -> thông điệp lỗi.
+              type: object
+              additionalProperties: true
+
+    PaginationMeta:
+      type: object
+      required: [page, page_size, total]
+      properties:
+        page: { type: integer, example: 1 }
+        page_size: { type: integer, example: 20 }
+        total: { type: integer, format: int64, example: 42 }
+
+    Health:
+      type: object
+      required: [status, db, version]
+      properties:
+        status: { type: string, enum: [ok] }
+        db: { type: string, enum: [ok, down] }
+        version: { type: string, example: 0.1.0 }
+
+    User:
+      type: object
+      required: [id, email, full_name, role, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64, example: 1 }
+        email: { type: string, format: email, example: admin@bcl.local }
+        full_name: { type: string, example: Quản trị viên }
+        role: { type: string, enum: [admin, user] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    RegisterRequest:
+      type: object
+      required: [email, password, full_name]
+      properties:
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 8, maxLength: 72, format: password }
+        full_name: { type: string, minLength: 1, maxLength: 255 }
+      example:
+        email: nguyenvana@example.com
+        password: Secret@123
+        full_name: Nguyễn Văn A
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+      example:
+        email: admin@bcl.local
+        password: Admin@123
+
+    AuthResult:
+      type: object
+      required: [user, access_token, expires_in]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        access_token:
+          type: string
+        expires_in:
+          type: integer
+          description: Thời gian sống của token (giây).
+          example: 86400
+
+  responses:
+    BadRequest:
+      description: Request sai định dạng (JSON lỗi, tham số path không hợp lệ...)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+          example:
+            success: false
+            error: { code: BAD_REQUEST, message: Request body không phải JSON hợp lệ }
+    ValidationError:
+      description: Dữ liệu không hợp lệ
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: Dữ liệu không hợp lệ
+              details:
+                email: Email không hợp lệ
+                password: Tối thiểu 8 ký tự
+    Unauthorized:
+      description: Chưa xác thực, token sai/hết hạn hoặc sai thông tin đăng nhập
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+          example:
+            success: false
+            error: { code: UNAUTHORIZED, message: Access token không hợp lệ }
+    Forbidden:
+      description: Không đủ quyền
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+          example:
+            success: false
+            error: { code: FORBIDDEN, message: Bạn không có quyền truy cập tài nguyên này }
+    NotFound:
+      description: Không tìm thấy
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+          example:
+            success: false
+            error: { code: NOT_FOUND, message: Không tìm thấy người dùng }
+    Conflict:
+      description: Xung đột dữ liệu (email đã tồn tại)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+          example:
+            success: false
+            error: { code: CONFLICT, message: Email đã được sử dụng }
+    InternalError:
+      description: Lỗi hệ thống
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+          example:
+            success: false
+            error: { code: INTERNAL_ERROR, message: "Đã có lỗi xảy ra, vui lòng thử lại sau" }

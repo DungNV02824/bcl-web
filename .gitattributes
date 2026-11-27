@@ -1,0 +1,22 @@
+# Chuẩn hoá line ending: lưu LF trong repo, tránh core.autocrlf trên Windows
+# biến script shell thành CRLF (làm hỏng script khi chạy trong Linux/container).
+* text=auto eol=lf
+
+*.sh        text eol=lf
+*.bash      text eol=lf
+Dockerfile  text eol=lf
+*.Dockerfile text eol=lf
+*.ps1       text eol=crlf
+
+# File nhị phân
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.webp  binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.dump  binary
+*.gz    binary

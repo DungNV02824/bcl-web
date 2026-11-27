@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="BCL Web - ứng dụng quản trị" />
+    <meta name="theme-color" content="#2563eb" />
+    <title>BCL Web</title>
+    <script>
+      // Áp dụng theme trước khi React render để tránh nháy màu (FOUC).
+      // Khóa phải khớp với STORAGE_KEYS.THEME trong src/constants/storage.ts.
+      (function () {
+        try {
+          var saved = localStorage.getItem('bcl.theme');
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme =
+            saved === 'light' || saved === 'dark' ? saved : prefersDark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>Vui lòng bật JavaScript để sử dụng ứng dụng.</noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

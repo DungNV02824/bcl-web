@@ -1,0 +1,25 @@
+# Không đưa file thừa / bí mật vào build context của Docker
+.env
+.env.*
+!.env.example
+
+bin/
+tmp/
+*.exe
+*.test
+coverage.out
+coverage.html
+
+.git
+.gitignore
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+.air.toml
+Makefile
+README.md
+docs/
+tests/

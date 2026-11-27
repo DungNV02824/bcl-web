@@ -1,0 +1,39 @@
+# https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Go dùng tab (theo gofmt)
+[*.go]
+indent_style = tab
+indent_size = 4
+
+[{Makefile,makefile,*.mk}]
+indent_style = tab
+indent_size = 4
+
+[go.{mod,sum}]
+indent_style = tab
+
+[*.{sh,bash}]
+end_of_line = lf
+
+[*.{ps1,psm1}]
+indent_size = 4
+end_of_line = crlf
+
+[*.sql]
+indent_size = 4
+
+[*.md]
+# Hai dấu cách cuối dòng là ngắt dòng trong Markdown
+trim_trailing_whitespace = false
+
+[*.{yml,yaml}]
+indent_size = 2

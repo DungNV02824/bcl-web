@@ -1,0 +1,67 @@
+# =============================================================================
+# bcl-web — .gitignore
+# =============================================================================
+
+# ---- Biến môi trường (chứa secret) ----
+# Chỉ bỏ qua .env và các file *.local; các file mẫu / không chứa secret vẫn commit:
+#   .env.example (mọi nơi), frontend/.env.development, frontend/.env.production
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ---- Node / Frontend ----
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+.vite/
+.eslintcache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---- Go / Backend ----
+bin/
+tmp/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+backend/server
+build-errors.log
+
+# ---- Test coverage ----
+coverage/
+coverage.out
+coverage.html
+*.coverprofile
+
+# ---- Database backups (chỉ giữ .gitkeep) ----
+database/backups/*
+!database/backups/.gitkeep
+
+# ---- Log ----
+logs/
+*.log
+
+# ---- IDE / Editor ----
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~
+*.sublime-workspace
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/

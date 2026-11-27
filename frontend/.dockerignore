@@ -1,0 +1,21 @@
+# Không đưa vào Docker build context
+node_modules
+dist
+coverage
+.vite
+*.log
+npm-debug.log*
+
+# File env cục bộ (có thể chứa giá trị riêng của dev).
+# .env.production vẫn được đưa vào để Vite đọc khi build.
+.env
+.env.local
+.env.*.local
+
+# Git / IDE / OS
+.git
+.gitignore
+.vscode
+.idea
+.DS_Store
+Thumbs.db

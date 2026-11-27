@@ -1,0 +1,92 @@
+# =============================================================================
+# bcl-web — Docker Compose
+#
+#   docker compose up -d --build      # build & chạy toàn bộ stack
+#   docker compose logs -f backend    # xem log backend
+#   docker compose down               # dừng (giữ dữ liệu trong volume pgdata)
+#   docker compose down -v            # dừng và XOÁ dữ liệu database
+#
+# Biến môi trường có thể ghi đè qua file .env ở thư mục gốc (xem .env.example).
+# Truy cập: http://localhost (frontend + /api), http://localhost:8080 (backend trực tiếp)
+# =============================================================================
+
+name: bcl-web
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bcl}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bcl_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-bcl_web}
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../deploy/docker/backend.Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-0.1.0}
+    image: bcl-web/backend:${APP_VERSION:-0.1.0}
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      APP_NAME: bcl-web
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: "8080"
+      HTTP_READ_TIMEOUT: 15s
+      HTTP_WRITE_TIMEOUT: 15s
+      HTTP_SHUTDOWN_TIMEOUT: 10s
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${POSTGRES_USER:-bcl}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-bcl_secret}
+      DB_NAME: ${POSTGRES_DB:-bcl_web}
+      DB_SSLMODE: disable
+      DB_MAX_CONNS: "10"
+      DB_MIN_CONNS: "2"
+      AUTO_MIGRATE: "true"
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost,http://localhost:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../deploy/docker/frontend.Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+        VITE_APP_NAME: "BCL Web"
+        VITE_APP_ENV: ${APP_ENV:-development}
+    image: bcl-web/frontend:${APP_VERSION:-0.1.0}
+    restart: unless-stopped
+    volumes:
+      # nginx.conf nằm ngoài build context của frontend nên mount vào thay vì COPY
+      - ./deploy/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:
